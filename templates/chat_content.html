@@ -1,0 +1,15 @@
+{# templates/chat_content.html #}
+<div id="chat-window">
+    {% for message in messages %}
+        <div class="message {{ 'user' if message.sender == 'user' else 'ai' }}">
+            {{ message.content | safe }} {# Use | safe because content is pre-rendered HTML #}
+            {% if message.model_used %}
+                <div class="model-info">Model: {{ message.model_used }}</div>
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>
+<div id="input-area">
+    <input type="text" id="user-input" placeholder="Ketik pesan Anda...">
+    <button id="send-button">Kirim</button>
+</div>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Personal AI Assistant{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {# Highlight.js CSS for syntax highlighting - choosing a theme like GitHub #}
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    {# Marked.js library (common for all pages that might render markdown) #}
+    <script src="https://cdn.jsdelivr.net/npm/marked@4.0.0/marked.min.js"></script>
+</head>
+<body>
+    <div id="sidebar">
+        {% block sidebar_content %}
+            {# Default sidebar content, can be overridden by child templates #}
+            {# This block is intended to be overridden by child templates like index.html or models.html #}
+        {% endblock %}
+    </div>
+
+    <div id="main-content">
+        {% block main_content %}
+            {# Main content area, to be filled by child templates #}
+        {% endblock %}
+    </div>
+
+    {% block scripts %}
+        {# JavaScript will be loaded here by child templates, typically linking to static/js/script.js #}
+    {% endblock %}
+</body>
+</html>

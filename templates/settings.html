@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Pengaturan{% endblock %}
+
+{% block sidebar_content %}
+    <h2>Pengaturan</h2>
+    <a href="/" id="back-to-chat-link" style="display: block; text-align: center; background-color: #007bff; color: white; padding: 10px; border-radius: 5px; text-decoration: none; margin-bottom: 20px;">
+        Kembali ke Chat
+    </a>
+    <a href="/models_page" style="display: block; text-align: center; background-color: #6c757d; color: white; padding: 10px; border-radius: 5px; text-decoration: none; margin-bottom: 10px;">
+        Pilih Model AI
+    </a>
+    <a href="/files" style="display: block; text-align: center; background-color: #28a745; color: white; padding: 10px; border-radius: 5px; text-decoration: none;">
+        Kelola File
+    </a>
+{% endblock %}
+
+{% block main_content %}
+<div class="container" style="max-width: 720px; margin: 24px auto; padding: 24px;">
+    <h1>Pengaturan</h1>
+
+    <section style="margin-top: 24px; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background:#fff;">
+        <h2 style="margin-top:0;">API Key OpenRouter</h2>
+
+        <div id="key-status" style="margin: 12px 0; padding: 10px 14px; border-radius: 6px;
+            {% if has_key %}background:#e8f5e9; color:#1b5e20; border:1px solid #a5d6a7;{% else %}background:#fff3e0; color:#bf360c; border:1px solid #ffcc80;{% endif %}">
+            {% if has_key %}
+                Status: <strong>Terkonfigurasi</strong>
+                ({% if source == 'db' %}disimpan di aplikasi{% else %}dibaca dari file .env{% endif %})<br>
+                Key: <code>{{ masked_key }}</code>
+            {% else %}
+                Status: <strong>Belum dikonfigurasi</strong>. Aplikasi tidak akan bisa memuat model atau mengirim pesan ke AI sampai API key dimasukkan.
+            {% endif %}
+        </div>
+
+        <p style="color:#555; font-size: 0.92em;">
+            Dapatkan API key gratis di
+            <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>.
+            Format key dimulai dengan <code>sk-or-</code>.
+        </p>
+
+        <label for="api-key-input" style="display:block; font-weight:600; margin-top: 14px;">
+            Masukkan API Key Baru
+        </label>
+        <div style="display:flex; gap:8px; margin-top:6px; flex-wrap:wrap;">
+            <input type="password" id="api-key-input" placeholder="sk-or-v1-..."
+                style="flex:1; min-width: 280px; padding: 10px 12px; border:1px solid #ccc; border-radius:6px; font-family: monospace;">
+            <button id="toggle-visibility" type="button"
+                style="padding: 10px 14px; border:1px solid #ccc; background:#f5f5f5; border-radius:6px; cursor:pointer;">
+                Lihat
+            </button>
+        </div>
+
+        <div style="margin-top: 14px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="save-key-btn"
+                style="background:#007bff; color:white; border:none; padding:10px 16px; border-radius:6px; cursor:pointer;">
+                Simpan & Verifikasi
+            </button>
+            {% if has_key and source == 'db' %}
+            <button id="clear-key-btn"
+                style="background:#dc3545; color:white; border:none; padding:10px 16px; border-radius:6px; cursor:pointer;">
+                Hapus Key dari Aplikasi
+            </button>
+            {% endif %}
+        </div>
+
+        <div id="save-status" style="margin-top: 14px; min-height: 20px;"></div>
+
+        <p style="color:#777; font-size: 0.85em; margin-top: 18px;">
+            Catatan: API key disimpan secara lokal di file <code>database.db</code> tanpa enkripsi.
+            Jangan share file database ke pihak ketiga.
+        </p>
+    </section>
+</div>
+
+<script>
+(function() {
+    const input = document.getElementById('api-key-input');
+    const saveBtn = document.getElementById('save-key-btn');
+    const clearBtn = document.getElementById('clear-key-btn');
+    const toggleBtn = document.getElementById('toggle-visibility');
+    const statusEl = document.getElementById('save-status');
+
+    function setStatus(msg, ok) {
+        statusEl.textContent = msg;
+        statusEl.style.color = ok ? '#1b5e20' : '#b71c1c';
+    }
+
+    toggleBtn.addEventListener('click', () => {
+        if (input.type === 'password') {
+            input.type = 'text';
+            toggleBtn.textContent = 'Sembunyikan';
+        } else {
+            input.type = 'password';
+            toggleBtn.textContent = 'Lihat';
+        }
+    });
+
+    saveBtn.addEventListener('click', async () => {
+        const apiKey = input.value.trim();
+        if (!apiKey) {
+            setStatus('API key tidak boleh kosong.', false);
+            return;
+        }
+        saveBtn.disabled = true;
+        setStatus('Memverifikasi ke OpenRouter...', true);
+        try {
+            const res = await fetch('/save_api_key', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ api_key: apiKey })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                setStatus(data.message + ' Memuat ulang halaman...', true);
+                setTimeout(() => window.location.reload(), 800);
+            } else {
+                setStatus(data.message || 'Gagal menyimpan.', false);
+            }
+        } catch (e) {
+            setStatus('Kesalahan jaringan: ' + e.message, false);
+        } finally {
+            saveBtn.disabled = false;
+        }
+    });
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', async () => {
+            if (!confirm('Hapus API key yang tersimpan di aplikasi? (Fallback ke .env akan dipakai jika tersedia)')) return;
+            try {
+                const res = await fetch('/clear_api_key', { method: 'POST' });
+                const data = await res.json();
+                if (res.ok) {
+                    setStatus(data.message + ' Memuat ulang halaman...', true);
+                    setTimeout(() => window.location.reload(), 800);
+                } else {
+                    setStatus(data.message || 'Gagal menghapus.', false);
+                }
+            } catch (e) {
+                setStatus('Kesalahan jaringan: ' + e.message, false);
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

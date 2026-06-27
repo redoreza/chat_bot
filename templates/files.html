@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Manajemen File Unggahan{% endblock %}
+
+{% block sidebar_content %}
+    <h2>File Unggahan</h2>
+    <a href="/" id="back-to-chat-link" style="display: block; text-align: center; background-color: #007bff; color: white; padding: 10px; border-radius: 5px; text-decoration: none; margin-bottom: 10px;">
+        Kembali ke Chat
+    </a>
+    <a href="/settings" style="display: block; text-align: center; background-color: #6c757d; color: white; padding: 10px; border-radius: 5px; text-decoration: none; margin-bottom: 20px;">
+        Pengaturan API Key
+    </a>
+{% endblock %}
+
+{% block main_content %}
+    <div class="container">
+        <h1>Manajemen File Unggahan</h1>
+
+        <div id="file-upload-area" style="padding: 15px 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 20px; border-bottom: 1px solid #e0e0e0;">
+            <input type="file" id="file-upload" accept=".txt,.csv,.json" style="flex-grow: 1; margin-right: 10px; padding: 8px; border: 1px solid #ccc; border-radius: 5px;">
+            <button id="upload-button" style="background-color: #007bff; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer;">Unggah File</button>
+            <span id="upload-status" style="margin-left: 10px; color: green;"></span>
+        </div>
+
+        <h2>Daftar File yang Diunggah</h2>
+        <div id="file-list-container">
+            <p id="no-files-message" style="display: none; text-align: center; color: #777;">Belum ada file yang diunggah.</p>
+            <ul id="uploaded-files-list" style="list-style-type: none; padding: 0;">
+                </ul>
+        </div>
+
+        <div id="proactive-read-setting" style="margin-top: 30px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; background-color: #f9f9f9; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;">
+            <h3>Pembacaan File Proaktif AI</h3>
+            <label class="switch">
+                <input type="checkbox" id="proactive-read-toggle" {% if proactive_read_enabled %}checked{% endif %}>
+                <span class="slider round"></span>
+            </label>
+            <p style="font-size: 0.9em; color: #555; margin-top: 10px; flex-basis: 100%;">
+                Jika diaktifkan, AI akan mencoba membaca semua file yang diunggah saat menjawab pertanyaan Anda. Hati-hati dengan file yang sangat besar karena dapat menyebabkan kesalahan atau biaya token yang tinggi.
+            </p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script>
+        const fileUploadInput = document.getElementById('file-upload');
+        const uploadButton = document.getElementById('upload-button');
+        const uploadStatus = document.getElementById('upload-status');
+        const uploadedFilesList = document.getElementById('uploaded-files-list');
+        const noFilesMessage = document.getElementById('no-files-message');
+        const proactiveReadToggle = document.getElementById('proactive-read-toggle');
+
+        // Fungsi untuk memuat dan menampilkan daftar file yang diunggah
+        async function loadUploadedFiles() {
+            try {
+                const response = await fetch('/get_uploaded_files');
+                const data = await response.json();
+                uploadedFilesList.innerHTML = ''; // Bersihkan daftar yang ada
+                if (data.status === 'success' && data.files.length > 0) {
+                    data.files.forEach(filename => {
+                        const listItem = document.createElement('li');
+                        listItem.classList.add('file-item'); // Tambahkan kelas untuk styling
+                        listItem.innerHTML = `
+                            <span>${filename}</span>
+                            <button class="delete-file-button" data-filename="${filename}">Hapus</button>
+                        `;
+                        uploadedFilesList.appendChild(listItem);
+                    });
+                    noFilesMessage.style.display = 'none';
+                } else {
+                    noFilesMessage.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error loading uploaded files:', error);
+                noFilesMessage.textContent = 'Gagal memuat daftar file.';
+                noFilesMessage.style.display = 'block';
+            }
+        }
+
+        // Fungsi untuk menghapus file
+        uploadedFilesList.addEventListener('click', async (event) => {
+            if (event.target.classList.contains('delete-file-button')) {
+                const filenameToDelete = event.target.dataset.filename;
+                if (confirm(`Apakah Anda yakin ingin menghapus file '${filenameToDelete}'?`)) {
+                    try {
+                        const response = await fetch('/delete_file', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ filename: filenameToDelete })
+                        });
+                        const data = await response.json();
+                        if (response.ok) {
+                            alert(data.message);
+                            loadUploadedFiles(); // Muat ulang daftar file setelah penghapusan berhasil
+                        } else {
+                            alert('Gagal menghapus file: ' + data.message);
+                        }
+                    } catch (error) {
+                        console.error('Error deleting file:', error);
+                        alert('Terjadi kesalahan jaringan saat menghapus file.');
+                    }
+                }
+            }
+        });
+
+
+        // Logika unggah file
+        uploadButton.addEventListener('click', async () => {
+            const file = fileUploadInput.files[0];
+            if (!file) {
+                uploadStatus.textContent = 'Pilih file terlebih dahulu!';
+                uploadStatus.style.color = 'red';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            uploadStatus.textContent = 'Mengunggah...';
+            uploadStatus.style.color = 'orange';
+
+            try {
+                const response = await fetch('/upload_data', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    uploadStatus.textContent = data.message;
+                    uploadStatus.style.color = 'green';
+                    fileUploadInput.value = ''; // Reset input file
+                    loadUploadedFiles(); // Muat ulang daftar file setelah unggah berhasil
+                } else {
+                    uploadStatus.textContent = 'Gagal mengunggah: ' + data.message;
+                    uploadStatus.style.color = 'red';
+                }
+            } catch (error) {
+                console.error('Error during file upload:', error);
+                uploadStatus.textContent = 'Terjadi kesalahan jaringan saat mengunggah.';
+                uploadStatus.style.color = 'red';
+            }
+        });
+
+        // Logika toggle proactive read
+        proactiveReadToggle.addEventListener('change', async () => {
+            const isChecked = proactiveReadToggle.checked;
+            try {
+                const response = await fetch('/toggle_proactive_read', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ enabled: isChecked })
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    alert('Gagal mengubah pengaturan: ' + data.message);
+                    proactiveReadToggle.checked = !isChecked; // Kembalikan ke status semula jika gagal
+                }
+            } catch (error) {
+                console.error('Error toggling proactive read:', error);
+                alert('Terjadi kesalahan jaringan saat mengubah pengaturan.');
+                proactiveReadToggle.checked = !isChecked; // Kembalikan ke status semula jika gagal
+            }
+        });
+
+
+        // Muat file saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', loadUploadedFiles);
+    </script>
+{% endblock %}

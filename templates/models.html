@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Pilih Model AI{% endblock %}
+
+{% block sidebar_content %}
+    <h2>Pilih Model AI</h2>
+    <a href="/" id="back-to-chat-link" style="display: block; text-align: center; background-color: #007bff; color: white; padding: 10px; border-radius: 5px; text-decoration: none; margin-bottom: 10px;">
+        Kembali ke Chat
+    </a>
+    <a href="/settings" style="display: block; text-align: center; background-color: #6c757d; color: white; padding: 10px; border-radius: 5px; text-decoration: none; margin-bottom: 20px;">
+        Pengaturan API Key
+    </a>
+{% endblock %}
+
+{% block main_content %}
+    <div class="container">
+        <h1>Pilih Model AI Anda</h1>
+        <div id="loading-indicator">Memuat model...</div>
+        <div id="model-grid">
+            </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script>
+        const modelGrid = document.getElementById('model-grid');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        let currentSelectedModelId = "{{ selected_model_id }}"; 
+
+        async function loadAndDisplayModels() {
+            loadingIndicator.style.display = 'block'; 
+            modelGrid.innerHTML = ''; 
+
+            try {
+                const response = await fetch('/get_models'); 
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('HTTP Error fetching models:', response.status, errorText);
+                    modelGrid.innerHTML = `<p style="color: red;">Gagal memuat model: ${errorText}</p>`;
+                    return;
+                }
+                
+                const models = await response.json();
+
+                if (!models || models.length === 0) {
+                    modelGrid.innerHTML = `
+                        <div style="padding: 20px; background:#fff3e0; border:1px solid #ffcc80; border-radius:8px; color:#bf360c;">
+                            <p style="margin:0 0 8px 0;"><strong>Tidak ada model gratis ditemukan.</strong></p>
+                            <p style="margin:0;">Pastikan API key OpenRouter sudah dikonfigurasi di <a href="/settings">halaman Pengaturan</a>.</p>
+                        </div>`;
+                    return;
+                }
+
+                if (models && models.length > 0) {
+                    // Jika belum ada model yang dipilih, pilih model pertama dari daftar yang difilter
+                    // Ini adalah logika default jika tidak ada model yang sebelumnya dipilih.
+                    // Jika Anda tidak ingin default, Anda bisa menghapus blok ini.
+                    if (!currentSelectedModelId || currentSelectedModelId === 'null') {
+                        // Hanya default jika ada model yang tersedia
+                        if (models[0]) {
+                            currentSelectedModelId = models[0].id;
+                        }
+                    }
+
+                    models.forEach(model_item => {
+                        const modelCard = document.createElement('div');
+                        modelCard.classList.add('model-card');
+                        
+                        // --- Struktur HTML yang diperbarui untuk model card ---
+                        modelCard.innerHTML = `
+                            <h3 class="model-name">${model_item.name || model_item.id}</h3>
+                            <p class="model-id">ID: <span>${model_item.id}</span></p>
+                            <p class="model-context">Context: <span>${model_item.context_window || 'N/A'} tokens</span></p>
+                            <button class="select-button" data-model-id="${model_item.id}">
+                                ${model_item.id === currentSelectedModelId ? 'Model Terpilih' : 'Pilih Model Ini'}
+                            </button>
+                        `;
+                        // --- Akhir struktur HTML yang diperbarui ---
+
+                        const selectButton = modelCard.querySelector('.select-button');
+                        if (model_item.id === currentSelectedModelId) {
+                            selectButton.classList.add('selected');
+                            selectButton.disabled = true; 
+                        }
+
+                        selectButton.addEventListener('click', async () => {
+                            const modelId = selectButton.dataset.modelId;
+                            try {
+                                const response = await fetch('/select_model', {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json'
+                                    },
+                                    body: JSON.stringify({ model_id: modelId })
+                                });
+                                const data = await response.json();
+                                if (response.ok) {
+                                    alert(data.message);
+                                    document.querySelectorAll('.select-button').forEach(btn => {
+                                        btn.disabled = false;
+                                        btn.classList.remove('selected');
+                                        btn.textContent = 'Pilih Model Ini';
+                                    });
+                                    selectButton.disabled = true;
+                                    selectButton.classList.add('selected');
+                                    selectButton.textContent = 'Model Terpilih';
+                                    window.location.href = '/'; 
+                                } else {
+                                    alert('Gagal memilih model: ' + data.message);
+                                }
+                            } catch (error) {
+                                console.error('Error selecting model:', error);
+                                alert('Terjadi kesalahan jaringan saat memilih model.');
+                            }
+                        });
+                        modelGrid.appendChild(modelCard);
+                    });
+                } else {
+                    modelGrid.innerHTML = '<p>Tidak ada model yang ditemukan.</p>'; // Pesan lebih umum
+                }
+
+            } catch (error) {
+                console.error('Error loading models:', error);
+                modelGrid.innerHTML = `<p style="color: red;">Gagal memuat model: ${error.message}</p>`;
+            } finally {
+                loadingIndicator.style.display = 'none'; 
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadAndDisplayModels);
+    </script>
+{% endblock %}

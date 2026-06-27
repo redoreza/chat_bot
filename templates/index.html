@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Personal AI Assistant - Chat{% endblock %}
+
+{% block sidebar_content %}
+    {# Override sidebar content for the chat page #}
+    <h2>Asisten AI</h2>
+    <div id="current-model-display">
+        Model Aktif: <span id="active-model-name" data-model-id="{{ selected_model_id }}">{{ selected_model_name }}</span>
+    </div>
+    <a href="/models_page" id="model-selection-link">Pilih Model AI</a>
+    <button id="new-chat-button">Mulai Chat Baru</button>
+
+    {# --- Tautan baru ke halaman manajemen file --- #}
+    <div style="margin-top: 20px; padding: 10px; border-top: 1px solid #e0e0e0;">
+        <a href="/files" id="manage-files-link" style="display: block; text-align: center; background-color: #28a745; color: white; padding: 10px; border-radius: 5px; text-decoration: none;">
+            Kelola File Unggahan
+        </a>
+        <a href="/settings" id="settings-link" style="display: block; text-align: center; background-color: #6c757d; color: white; padding: 10px; border-radius: 5px; text-decoration: none; margin-top: 10px;">
+            Pengaturan API Key
+        </a>
+    </div>
+    {# --- Akhir tautan baru --- #}
+
+{% endblock %}
+
+{% block main_content %}
+    {# Include the chat window and input area #}
+    {% include "chat_content.html" %}
+    
+    {# Bagian untuk unggah file dan daftar file telah dipindahkan dari sini. #}
+    {# Bagian ini seharusnya ada di halaman /files (misalnya, di files.html). #}
+
+{% endblock %}
+
+{% block scripts %}
+    {# Semua logika JavaScript sekarang berada di static/js/script.js #}
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script> 
+{% endblock %}
